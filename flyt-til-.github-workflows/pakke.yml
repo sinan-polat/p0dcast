@@ -1,0 +1,47 @@
+name: Byg episodepakke
+
+on:
+  workflow_dispatch:
+    inputs:
+      ep:
+        description: 'Episode nr.'
+        default: '24'
+      titel:
+        description: 'Titel (fx #ForsvarTørklædet)'
+        default: '#ForsvarTørklædet'
+      undertitel:
+        description: 'Undertitel'
+        default: 'Særepisode'
+      talere:
+        description: 'Talere, adskilt med komma'
+        default: 'Elias Lamrabet, Taimullah Abu-Laban, Aqeel Abu Osama'
+      oploesning:
+        description: 'Opløsning'
+        type: choice
+        options: ['4k', 'hd']
+        default: '4k'
+
+jobs:
+  pakke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q playwright
+      - name: Byg pakken
+        env:
+          EP: ${{ inputs.ep }}
+          TITEL: ${{ inputs.titel }}
+          UNDERTITEL: ${{ inputs.undertitel }}
+          TALERE: ${{ inputs.talere }}
+          OPLOESNING: ${{ inputs.oploesning }}
+        run: python tests/build_pack.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DIP_Episodepakke_EP${{ inputs.ep }}
+          path: tests/out/DIP_Episodepakke.zip
+          compression-level: 0
+          retention-days: 14

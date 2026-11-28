@@ -20,3 +20,30 @@ Vil I bruge jeres eget domæne (fx `grafik.dipodcast.dk`), skrives det under **S
 ## Opdatering
 
 Erstat `index.html` med en ny version (Add file → Upload files) – siden opdateres af sig selv.
+
+## Nyt i 1.6
+
+- **Thumbnails**: YouTube (1920×1080, under 2 MB) og to kvadratiske covers (3000×3000) i samme stil som
+  de tidligere episoder. Vælg skabelonen *Thumbnail*. Træk og scroll i felterne for at placere talerne.
+- **Gem direkte i en mappe**: sæt flueben ved *Gem direkte i en mappe*, så skrives store filer direkte til
+  disken under eksporten i stedet for at ligge i hukommelsen (kun på siden selv, ikke inde i Claude).
+- **Projektfiler**: *Gem projekt* gemmer al tekst og alle indstillinger som en lille .json-fil. *Åbn projekt*
+  henter det hele igen; siden fortæller hvilke klip og billeder der skal vælges igen.
+- **Episodepakke**: én knap laver gæste-intro, intro, outro, navneskilt til hver taler, overgang, følg-skilt
+  og thumbnails i både 16:9 og 9:16, sorteret i mapperne Fuld-skaerm, Overlays og Thumbnails.
+
+## Automatiske tests (GitHub Actions)
+
+Hver gang `index.html` pushes, kører fanen **Actions → Test generatoren** af sig selv. Den
+- åbner siden i Chrome og tjekker for fejl,
+- tegner alle skabeloner og sammenligner med referencebillederne i `tests/golden/`,
+- eksporterer navneskilt som MP4 og gennemsigtig MOV, thumbnails og en samlet test-episode og tjekker filerne med ffprobe.
+
+Et grønt flueben betyder at alt virker. Ved rødt kan billederne der afviger hentes under *testresultater*.
+Er designet ændret med vilje, laves nye referencebilleder lokalt med `python tests/run_tests.py --update`.
+
+## Byg en episodepakke på GitHub
+
+**Actions → Byg episodepakke → Run workflow**: skriv episode nr., titel, undertitel og talernes navne og
+vælg 4K eller 1080p. Efter nogle minutter ligger zip-filen under *Artifacts* på kørslen.
+Fotos af talerne lægges i mappen `pakke/` som `taler1.jpg`, `taler2.jpg`, `taler3.jpg`.

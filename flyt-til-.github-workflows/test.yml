@@ -1,0 +1,31 @@
+name: Test generatoren
+
+on:
+  push:
+    paths: ['index.html', 'tests/**', '.github/workflows/test.yml']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer værktøjer
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q playwright pillow numpy
+          google-chrome --version
+      - name: Kør tests
+        run: python tests/run_tests.py
+      - name: Gem afvigende billeder og eksporter
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testresultater
+          path: tests/out/
+          retention-days: 7
