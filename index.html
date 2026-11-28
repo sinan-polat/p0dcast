@@ -105,6 +105,7 @@ legend{padding:0 6px;font-weight:700;font-size:14px}
       <div class="bar" aria-hidden="true"><i id="pbar"></i></div>
       <div class="status" id="status" role="status"></div>
       <button class="ghost" id="save" hidden>Gem filen</button>
+      <button class="ghost" id="wav">Gem lyden separat (WAV)</button>
     </fieldset>
   </section>
   <section class="monitor" aria-label="Forhåndsvisning">
@@ -823,12 +824,12 @@ const SR=48000;let actx48=null;const tplBuf={};
 async function getBuf(key){if(tplBuf[key])return tplBuf[key];actx48=actx48||new AudioContext({sampleRate:SR});const b=aacFrames(key).bytes;tplBuf[key]=await actx48.decodeAudioData(b.slice().buffer);return tplBuf[key]}
 async function prepAudio(pl){for(const a of pl.aud){if(a.k==='tpl')a.buf=await getBuf(a.key);if(a.k==='bed')a.buf=await getBuf('bed')}}
 const env=(a,lt)=>{let g=1;if(a.fi>0&&lt<a.fi)g*=lt/a.fi;if(a.fo>0&&lt>a.dur-a.fo)g*=Math.max(0,(a.dur-lt)/a.fo);return g};
-function mixer(pl){let duck=1;return function block(t0,n){
+function mixer(pl,withSpeech=true){let duck=1;return function block(t0,n){
   const L=new Float32Array(n),R=new Float32Array(n),S=new Float32Array(n),sp=SRC&&SRC.speech;
   for(const a of pl.aud){if(a.k!=='sp'||!sp)continue;const r=sp.rate,g=sp.gain;
     for(let i=0;i<n;i++){const lt=(t0+i/SR)-a.at;if(lt<0||lt>=a.dur)continue;const x=(a.from+lt)*r,k=Math.floor(x),f=x-k;if(k<0||k+1>=sp.len)continue;
       S[i]+=((sp.pcm[k]*(1-f)+sp.pcm[k+1]*f)/32768)*g*env(a,lt)}}
-  for(let i=0;i<n;i++){L[i]=S[i];R[i]=S[i]}
+  if(withSpeech)for(let i=0;i<n;i++){L[i]=S[i];R[i]=S[i]}
   for(const a of pl.aud){if(!a.buf||a.k==='sp')continue;const b=a.buf,l=b.getChannelData(0),r=b.numberOfChannels>1?b.getChannelData(1):l;
     const bed=a.k==='bed';
     for(let i=0;i<n;i++){const lt=(t0+i/SR)-a.at;if(lt<0||lt>=a.dur)continue;let k=Math.floor(lt*SR);if(bed)k%=b.length;else if(k>=b.length)continue;
@@ -972,6 +973,21 @@ async function exportSeq(fmt){
 
 function applyMode(){const q=state.mode==='seq';$('seqPanel').hidden=!q;$('tplPanel').hidden=q;$('bgwrap').style.visibility=(!q&&TPL[state.tpl].overlay)?'visible':'hidden';
   if(q&&!$('seqFields').childElementCount)seqFields();drawTL();syncDur();T=0;restartAudio()}
+function wavBlob(L,R){const n=L.length,b=new ArrayBuffer(44+n*6),d=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');d.setUint32(4,36+n*6,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,2,true);d.setUint32(24,SR,true);d.setUint32(28,SR*6,true);d.setUint16(32,6,true);d.setUint16(34,24,true);w(36,'data');d.setUint32(40,n*6,true);
+  let o=44;for(let i=0;i<n;i++)for(const ch of [L,R]){let v=Math.max(-1,Math.min(1,ch[i]))*8388607|0;d.setUint8(o,v&255);d.setUint8(o+1,(v>>8)&255);d.setUint8(o+2,(v>>16)&255);o+=3}
+  return new Blob([b],{type:'audio/wav'})}
+$('wav').onclick=async()=>{
+  try{if(await dlP){status('WAV-filer kan ikke gemmes inde i Claude. Brug jeres egen side (portfolio.sinanp.dk/p0dcast/) – eller hent lydpakken.',true);return}
+    let L,R,name;
+    if(state.mode==='seq'){if(!PLAN)throw new Error('Vælg først en optagelse.');status('Mixer lyden …');await prepAudio(PLAN);const n=Math.ceil(PLAN.tot*SR);L=new Float32Array(n);R=new Float32Array(n);const mix=mixer(PLAN,false);
+      for(let s0=0;s0<n;s0+=SR){const k=Math.min(SR,n-s0),[a,b]=mix(s0/SR,k);L.set(a,s0);R.set(b,s0);if(s0%(SR*20)===0)await sleep(0)}name='DIP_Samlet_grafiklyd_uden_tale.wav'}
+    else{const o=opts(state.tpl),tp=TPL[state.tpl],buf=await getBuf(tp.aud(o)),n=Math.min(buf.length,Math.round(tp.dur(o)*SR));
+      L=buf.getChannelData(0).slice(0,n);R=(buf.numberOfChannels>1?buf.getChannelData(1):buf.getChannelData(0)).slice(0,n);
+      const f=Math.round(.15*SR);for(let i=0;i<f;i++){const g=i/f;L[n-1-i]*=g;R[n-1-i]*=g}
+      name=`DIP_${tp.name}${state.tpl==='gi'?(o.title?'_med_titel':'_uden_titel'):state.tpl==='qt'?'_'+qDur(o)+'sek':''}_lyd.wav`}
+    const a=document.createElement('a');a.href=URL.createObjectURL(wavBlob(L,R));a.download=name;document.body.appendChild(a);a.click();a.remove();status('Gemt: '+name)}
+  catch(e){status('Kunne ikke lave lydfilen: '+(e&&e.message||e),true)}};
 /* ================= start ================= */
 try{const b=localStorage.getItem('dip-bg');if(b)$('bg').value=b}catch(e){}$('bg').onchange=e=>{try{localStorage.setItem('dip-bg',e.target.value)}catch(x){}};
 seg('mode','mode');seg('tpl','tpl');seg('fmt','fmt');renderFields();sizePreview();
