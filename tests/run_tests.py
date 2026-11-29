@@ -167,6 +167,36 @@ def export_reel(pg):
            f"hook={pl['hook']}, {time.time() - t0:.0f} s {err}")
 
 
+def export_ffpack(pg):
+    """Reel as FFmpeg render package: unpack next to the clip, run the start script, compare with the plan."""
+    import shutil
+    pg.evaluate("window.showDirectoryPicker=undefined")
+    t0 = time.time()
+    run(pg, '#rlFF')
+    f = save(pg, OUT / 'ffpakke.zip')
+    work = OUT / 'ffwork'
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir()
+    zipfile.ZipFile(f).extractall(work)
+    shutil.copy(OUT / 'reelklip.mp4', work / 'reelklip.mp4')
+    d = next(p for p in work.iterdir() if p.is_dir())
+    names = sorted(x.name for x in d.iterdir())
+    r = subprocess.run(['bash', str(d / 'lav_video.command')], capture_output=True, text=True, timeout=900)
+    out = next(d.glob('DIP_Reel_*.mp4'), None)
+    tot = pg.evaluate("window.__dip.buildReelPlan().tot")
+    good, info = False, (r.stderr or r.stdout)[-300:]
+    if out:
+        p = probe(out)
+        v = next((x for x in p.get('streams', []) if x.get('codec_type') == 'video'), {})
+        a = next((x for x in p.get('streams', []) if x.get('codec_type') == 'audio'), None)
+        dur = float(p.get('format', {}).get('duration', 0))
+        dec, err = decodes(out)
+        good = (r.returncode == 0 and v.get('width') == 1080 and v.get('height') == 1920 and v.get('r_frame_rate') == '60/1'
+                and a is not None and abs(dur - tot) < .1 and dec and 'Lav_video.bat' in names and 'render.ps1' in names)
+        info = f"{v.get('codec_name')} {v.get('width')}x{v.get('height')} {v.get('r_frame_rate')}, {dur:.2f} s (plan {tot:.2f}), {time.time() - t0:.0f} s {err}"
+    report('FFmpeg-renderpakke til reel', good, info)
+
+
 def main():
     if not have('ffprobe'):
         sys.exit('ffmpeg/ffprobe mangler')
@@ -179,6 +209,7 @@ def main():
             export_thumbs(pg)
             export_episode(pg)
             export_reel(pg)
+            export_ffpack(pg)
         report('ingen JavaScript-fejl', not pg.errors, '; '.join(pg.errors)[:300])
     print('\nALT BESTÅET' if ok else '\nNOGLE TESTS FEJLEDE')
     sys.exit(0 if ok else 1)

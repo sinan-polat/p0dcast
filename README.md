@@ -21,6 +21,24 @@ Vil I bruge jeres eget domæne (fx `grafik.dipodcast.dk`), skrives det under **S
 
 Erstat `index.html` med en ny version (Add file → Upload files) – siden opdateres af sig selv.
 
+## Nyt i 1.9: Hurtig eksport med FFmpeg
+
+Under **Reel → 5 · Hurtig eksport** laver siden en lille renderpakke i stedet for selve videoen.
+FFmpeg på computeren klipper, beskærer og koder så den lange optagelse med grafikkortets encoder
+(NVIDIA, Intel eller AMD på Windows, Apple på Mac) – mange gange hurtigere end i browseren.
+
+1. Tryk **Hurtig eksport med FFmpeg** og vælg **mappen hvor klippet ligger**.
+2. Åbn den nye mappe `DIP_Reel_..._render` og dobbeltklik på **Lav_video.bat**.
+3. Første gang tilbyder den at installere FFmpeg (gratis, via winget). Den finder selv klippet,
+   vælger den hurtigste encoder, og åbner mappen med den færdige video bagefter.
+
+Resultatet er billede for billede det samme som browser-eksporten (samme hook, klip, zoom, grafik og lyd).
+
+Mac: åbn Terminal, skriv `bash ` og træk `lav_video.command` ind, tryk Enter.
+
+Også i 1.9: billedet i browser-eksporten kom ca. 45 ms for sent i forhold til lyden ved klip med
+B-frames (det meste fra CapCut og telefoner). Det er rettet.
+
 ## Nyt i 1.7: Reel
 
 Fanen **Reel** laver en færdig 9:16-reel i 4K (2160×3840) og 60 billeder/sek. ud fra ét klip:
