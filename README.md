@@ -21,6 +21,21 @@ Vil I bruge jeres eget domæne (fx `grafik.dipodcast.dk`), skrives det under **S
 
 Erstat `index.html` med en ny version (Add file → Upload files) – siden opdateres af sig selv.
 
+## Nyt i 1.7: Reel
+
+Fanen **Reel** laver en færdig 9:16-reel i 4K (2160×3840) og 60 billeder/sek. ud fra ét klip:
+
+1. **Vælg klippet** (vandret eller lodret, gerne flere hundrede MB – intet uploades).
+2. **Billedudsnit**: træk i billedet for at flytte det, scroll eller brug skyderen for at skalere.
+   *Fyld skærmen* / *Vis hele billedet*. Er billedet mindre end skærmen, fyldes resten med en sløret version.
+3. **Hook**: siden finder selv de mest intense 4–8 sekunder (mellem to pauser) og lægger dem først med
+   mærkat, overskrift og swoosh. *Andet forslag* skifter til næste kandidat, eller skriv tiderne selv.
+   Sæt `*stjerner*` om de ord i overskriften, der skal være grønne.
+4. **Redigering**: lange pauser klippes ud, og hvert andet klip får et punch-in zoom, så klippene ikke ses.
+   Navneskilt efter overgangen og slutkort med *Se hele episoden*.
+
+Derefter **Eksportér**. Tidslinjen viser forløbet: hook → overgang → klippet → slutkort.
+
 ## Nyt i 1.6
 
 - **Thumbnails**: YouTube (1920×1080, under 2 MB) og to kvadratiske covers (3000×3000) i samme stil som

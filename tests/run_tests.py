@@ -19,7 +19,9 @@ GOLD = ROOT / 'tests' / 'golden'
 UPDATE = '--update' in sys.argv
 W, H = 960, 540
 FRAMES = [('in', 2.0), ('in', 4.0), ('gi', 1.2), ('gi', 4.0), ('lt', 1.5), ('ch', 1.5), ('qt', 3.0),
-          ('fo', 2.0), ('tr', 0.75), ('ou', 3.0), ('th', 0.0)]
+          ('fo', 2.0), ('tr', 0.75), ('ou', 3.0), ('th', 0.0), ('rh', 1.2), ('re', 2.0)]
+# reel graphics are 9:16 and get their text from the reel settings
+OVER = {'rh': {'text': 'Jeg skal forsvare, *at jeg går påklædt*', 'tag': '#ForsvarTørklædet', 'dur': 5}, 're': {}}
 
 ok = True
 
@@ -44,7 +46,8 @@ def decodes(path):
 def golden(pg):
     GOLD.mkdir(parents=True, exist_ok=True)
     for tpl, t in FRAMES:
-        url = pg.evaluate(f"window.__dip.renderStill('{tpl}',{t},{W},{H})")
+        w, h = (H, W) if tpl in OVER else (W, H)
+        url = pg.evaluate("a=>window.__dip.renderStill(a[0],a[1],a[2],a[3],a[4])", [tpl, t, w, h, OVER.get(tpl)])
         img = Image.open(io.BytesIO(base64.b64decode(url.split(',')[1]))).convert('RGB')
         f = GOLD / f'{tpl}_{t:.2f}.png'
         if UPDATE or not f.exists():
@@ -110,7 +113,7 @@ def export_thumbs(pg):
 def export_episode(pg):
     clip = OUT / 'testklip.mp4'
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:r=30:d=8',
-                    '-f', 'lavfi', '-i', 'sine=f=220:d=8', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '30',
+                    '-f', 'lavfi', '-i', 'aevalsrc=0.3*sin(2*PI*220*t)*lt(mod(t\\,2.6)\\,1.9):s=48000:d=8', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '30',
                     '-c:a', 'aac', '-shortest', str(clip)], check=True)
     pg.click('#mode button[data-v=seq]')
     time.sleep(.5)
@@ -136,6 +139,34 @@ def export_episode(pg):
            f"{dur:.2f} s, {time.time() - t0:.0f} s {err}")
 
 
+def export_reel(pg):
+    clip = OUT / 'reelklip.mp4'
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1080x1920:r=30:d=22',
+                    '-f', 'lavfi', '-i', 'aevalsrc=0.3*sin(2*PI*220*t)*lt(mod(t\\,2.6)\\,1.9):s=48000:d=22',
+                    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '30', '-c:a', 'aac', '-shortest', str(clip)], check=True)
+    pg.click('#mode button[data-v=reel]')
+    time.sleep(.5)
+    pg.set_input_files('#rlFile', str(clip))
+    pg.wait_for_function("/Klar|Kunne ikke/.test(document.getElementById('status').textContent)", timeout=120000)
+    pg.fill('#rlText', 'Test af *hook*')
+    pg.fill('#rlName', 'Elias Lamrabet')
+    pl = pg.evaluate("(()=>{const p=window.__dip.buildReelPlan();return{tot:p.tot,cuts:p.cuts,hook:p.seq[0].hook===true}})()")
+    pg.select_option('#res', 'hd')
+    t0 = time.time()
+    run(pg, '#export')
+    f = save(pg, OUT / 'reel.mp4')
+    p = probe(f)
+    v = next((x for x in p.get('streams', []) if x.get('codec_type') == 'video'), {})
+    a = next((x for x in p.get('streams', []) if x.get('codec_type') == 'audio'), None)
+    dur = float(p.get('format', {}).get('duration', 0))
+    dec, err = decodes(f)
+    good = (pl['hook'] and pl['cuts'] >= 3 and v.get('width') == 1080 and v.get('height') == 1920
+            and v.get('r_frame_rate') == '60/1' and a is not None and abs(dur - pl['tot']) < .2 and dec)
+    report('reel 9:16 60 fps (hook, stramme klip, slutkort)', good,
+           f"{v.get('width')}x{v.get('height')} {v.get('r_frame_rate')} fps, {dur:.1f} s, {pl['cuts']} klip, "
+           f"hook={pl['hook']}, {time.time() - t0:.0f} s {err}")
+
+
 def main():
     if not have('ffprobe'):
         sys.exit('ffmpeg/ffprobe mangler')
@@ -147,6 +178,7 @@ def main():
             export_tpl(pg)
             export_thumbs(pg)
             export_episode(pg)
+            export_reel(pg)
         report('ingen JavaScript-fejl', not pg.errors, '; '.join(pg.errors)[:300])
     print('\nALT BESTÅET' if ok else '\nNOGLE TESTS FEJLEDE')
     sys.exit(0 if ok else 1)
