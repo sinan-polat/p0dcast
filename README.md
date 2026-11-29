@@ -21,6 +21,23 @@ Vil I bruge jeres eget domæne (fx `grafik.dipodcast.dk`), skrives det under **S
 
 Erstat `index.html` med en ny version (Add file → Upload files) – siden opdateres af sig selv.
 
+## Nyt i 1.15: Nyt navneskilt, præcise DIP-farver
+
+- Navneskiltet: samme animation, mindre skrift, let gennemsigtig boks, der passer til teksten.
+  Ingen "Det Islamiske Perspektiv" under navnet – i stedet personens stilling, hvis man skriver en
+  (Reel → *Stilling under navnet*, huskes pr. person).
+- Alle grafikker bruger de præcise DIP-farver: Mørk #191818 · Grøn #61CB97 · Rød #BD4040 · Hvid #FFFFFF.
+
+## Nyt i 1.14: Nyt Reel-panel, ingen hak
+
+- **Episode** og **Hvem er reelen med?** er menuer øverst. *＋ Ny episode …* og *＋ Tilføj navn …* gemmer
+  nye i menuen til næste gang.
+- Sektionerne folder ud én ad gangen og viser en kort status, når de er lukkede.
+- Tider skrives som min:sek, og **Nu** henter tiden fra preview. Stil og placering vælges med knapper,
+  til/fra med kontakter.
+- Ingen hak, mens man skriver: lyden i preview mixes kun om, når noget der ændrer lyden er ændret – og
+  i små bidder. Før faldt preview til ca. 13 billeder/sek. under skrivning med lyd tændt, nu holder den 60.
+
 ## Nyt i 1.12: Ord-effekter, episode-mærkat
 
 **Reel → 6 · Ord-effekter**: ord eller tal, der popper op på et bestemt tidspunkt i klippet.
@@ -28,7 +45,9 @@ Erstat `index.html` med en ny version (Add file → Upload files) – siden opda
 - *Markering* – en sætning, hvor en grøn overstregning fejer ind bag ordene linje for linje.
 - *Tal/fakta* – et stort grønt tal, der tæller op, med en kort forklaring under.
 
-Placering *Øverst* (under episode-mærkatet), *Midt* (over brystet) eller *Nederst*. Står navneskilt eller
+Placering *Øverst* (under episode-mærkatet), *Midt* (over brystet) eller *Nederst* – og skyderne
+*Op/ned* og *Størrelse* finjusterer hver effekt; preview hopper hen til effekten, mens du trækker.
+Navneskiltet kan sættes til et bestemt tidspunkt i klippet (tomt = automatisk lige efter overgangen). Står navneskilt eller
 citat i midten samtidig, flyttes ordet op – et tal-kort venter i stedet til bagefter. Lille pop-lyd kan slås fra.
 
 Episoden vises nu tre steder: "SENESTE EPISODE · EP. #24" i hooket, "EP. #24 | #ForsvarTørklædet" øverst
