@@ -24,8 +24,8 @@ Erstat `index.html` med en ny version (Add file → Upload files) – siden opda
 ## Nyt i 1.15: Nyt navneskilt, præcise DIP-farver
 
 - Navneskiltet: samme animation, mindre skrift, let gennemsigtig boks, der passer til teksten.
-  Ingen "Det Islamiske Perspektiv" under navnet – i stedet personens stilling, hvis man skriver en
-  (Reel → *Stilling under navnet*, huskes pr. person).
+  Kun navnet – ingen "Det Islamiske Perspektiv" eller stilling under
+ (kun navnet; marginerne følger skriftens mål).
 - Alle grafikker bruger de præcise DIP-farver: Mørk #191818 · Grøn #61CB97 · Rød #BD4040 · Hvid #FFFFFF.
 
 ## Nyt i 1.14: Nyt Reel-panel, ingen hak
