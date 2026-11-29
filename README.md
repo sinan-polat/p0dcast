@@ -21,6 +21,14 @@ Vil I bruge jeres eget domæne (fx `grafik.dipodcast.dk`), skrives det under **S
 
 Erstat `index.html` med en ny version (Add file → Upload files) – siden opdateres af sig selv.
 
+## Nyt i 1.10: Citater i reelen
+
+Under **Reel → 5 · Citater på skærmen**: tryk **+ Tilføj citat**, skriv tidspunktet i klippet (fx `1:42`)
+og hvad der siges. Citatet kommer frem netop der i reelen – også når pauser er klippet ud – med navnet fra
+navneskiltet under. `*stjerner*` gør ordene grønne. *Brug tiden i preview* tager tidspunktet fra preview,
+og siden flytter selv et citat, der ville ligge oven i navneskiltet eller et andet citat. Citaterne kommer
+med både i browser-eksporten og i FFmpeg-pakken.
+
 ## Nyt i 1.9: Hurtig eksport med FFmpeg
 
 Under **Reel → 5 · Hurtig eksport** laver siden en lille renderpakke i stedet for selve videoen.
