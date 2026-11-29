@@ -519,13 +519,51 @@ async function chooseFps(){const v=$('fps').value;if(state.mode==='reel'&&v==='a
   return{n:30000,d:1000}}
 /* ================= colour-correct frames: RGB -> YUV 4:2:0, BT.709, limited range ================= */
 let I420=null;
-function frameOut(c,W,H,f){const n=W*H*3/2;if(!I420||I420.length!==n)I420=new Uint8Array(n);
+/* GPU path: the canvas is uploaded as a texture and a shader writes the finished I420 bytes
+   (Y plane, then U, then V – four bytes per RGBA texel), so one readPixels gives the frame.
+   Same BT.709 limited-range maths as the CPU path below; the 2D canvas stays on the GPU. */
+class GPUYUV{constructor(W,H){if(W%8||H%4)return;const cv=document.createElement('canvas');cv.width=W/4;cv.height=H*3/2;
+  const gl=cv.getContext('webgl2',{antialias:false,depth:false,stencil:false,premultipliedAlpha:false,preserveDrawingBuffer:false});if(!gl)return;
+  const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0,1);}'));
+  gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;precision highp int;uniform sampler2D img;uniform int W;uniform int H;out vec4 o;
+vec3 px(int x,int y){return texelFetch(img,ivec2(x,y),0).rgb*255.0;}
+void main(){ivec2 q=ivec2(gl_FragCoord.xy);int m=q.y;vec4 r;
+  if(m<H){for(int k=0;k<4;k++)r[k]=floor(16.0+dot(px(4*q.x+k,m),vec3(11966.0,40254.0,4064.0))/65536.0+0.5)/255.0;}
+  else{bool U=m<H+H/4;int row=U?m-H:m-H-H/4,hw=W/2;
+    for(int k=0;k<4;k++){int i=row*W+4*q.x+k,ux=i%hw,uy=i/hw;vec3 s=px(2*ux,2*uy)+px(2*ux+1,2*uy)+px(2*ux,2*uy+1)+px(2*ux+1,2*uy+1);
+      float v=U?dot(s,vec3(-6596.0,-22189.0,28784.0)):dot(s,vec3(28784.0,-26145.0,-2639.0));r[k]=floor(128.0+v/262144.0+0.5)/255.0;}}
+  o=r;}`));
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return;gl.useProgram(p);
+  const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  this.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.tex);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  gl.uniform1i(gl.getUniformLocation(p,'img'),0);gl.uniform1i(gl.getUniformLocation(p,'W'),W);gl.uniform1i(gl.getUniformLocation(p,'H'),H);
+  gl.viewport(0,0,W/4,H*3/2);Object.assign(this,{gl,W,H,ok:true})}
+  run(src,out){const gl=this.gl;gl.bindTexture(gl.TEXTURE_2D,this.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.readPixels(0,0,this.W/4,this.H*3/2,gl.RGBA,gl.UNSIGNED_BYTE,out);return out}}
+/* on the first frame of each size both paths are timed on this computer and the faster one is kept */
+let YUVG=null,YUV_PICK={},YUV_MODE='';
+function frameOut(c,W,H,f){const n=W*H*3/2;if(!I420||I420.length!==n)I420=new Uint8Array(n);const key=W+'x'+H;
+  if(YUV_PICK[key]===undefined){let use=false;
+    try{YUVG=new GPUYUV(W,H);if(YUVG.ok){YUVG.run(c.canvas,I420);const tg=[];for(let i=0;i<3;i++){const t0=performance.now();YUVG.run(c.canvas,I420);tg.push(performance.now()-t0)}
+      const sc=document.createElement('canvas');sc.width=W;sc.height=H;const sx=sc.getContext('2d');sx.drawImage(c.canvas,0,0);
+      const tc=[];for(let i=0;i<2;i++){const t0=performance.now();frameOutCPU(sx,W,H,f).close();tc.push(performance.now()-t0)}sc.width=sc.height=1;
+      use=Math.min(...tg)<Math.min(...tc)}}catch(e){console.warn('GPU-farvekonvertering ikke mulig:',e)}
+    YUV_PICK[key]=use;if(!use)YUVG=null}
+  if(YUV_PICK[key]){try{if(!YUVG||YUVG.W!==W||YUVG.H!==H)YUVG=new GPUYUV(W,H);YUVG.run(c.canvas,I420);YUV_MODE='grafikkort';return mkI420(W,H,f)}catch(e){console.warn(e);YUV_PICK[key]=false;YUVG=null}}
+  YUV_MODE='processor';return frameOutCPU(c,W,H,f)}
+function frameOutCPU(c,W,H,f){const n=W*H*3/2;if(!I420||I420.length!==n)I420=new Uint8Array(n);
   const d=c.getImageData(0,0,W,H).data,Y=I420,uo=W*H,vo=uo+(W*H>>2),cw=W>>1;
   for(let y=0;y<H;y+=2){for(let x=0;x<W;x+=2){let sr=0,sg=0,sb=0;
     for(let k=0;k<4;k++){const yy=y+(k>>1),xx=x+(k&1),i=(yy*W+xx)*4,r=d[i],g=d[i+1],b=d[i+2];sr+=r;sg+=g;sb+=b;Y[yy*W+xx]=16+((11966*r+40254*g+4064*b+32768)>>16)}
     const ci=(y>>1)*cw+(x>>1);I420[uo+ci]=128+((-6596*sr-22189*sg+28784*sb+131072)>>18);I420[vo+ci]=128+((28784*sr-26145*sg-2639*sb+131072)>>18)}}
-  return new VideoFrame(I420,{format:'I420',codedWidth:W,codedHeight:H,timestamp:Math.round(f*1e6*FR.d/FR.n),duration:Math.round(1e6*FR.d/FR.n),
-    colorSpace:{primaries:'bt709',transfer:'bt709',matrix:'bt709',fullRange:false}})}
+  return mkI420(W,H,f)}
+const mkI420=(W,H,f)=>new VideoFrame(I420,{format:'I420',codedWidth:W,codedHeight:H,timestamp:Math.round(f*1e6*FR.d/FR.n),duration:Math.round(1e6*FR.d/FR.n),
+    colorSpace:{primaries:'bt709',transfer:'bt709',matrix:'bt709',fullRange:false}});
 $('cancel').onclick=()=>{cancelReq=true;status('Annullerer …')};
 /* ================= drag to place / scroll to scale (guest intro) ================= */
 let drag=null;
@@ -1161,7 +1199,7 @@ async function loadSource(file){
   if(!file)return;status('Læser filen …');
   try{const info=await demux(file);if(SRC&&SRC.url)URL.revokeObjectURL(SRC.url);
     SRC={file,info,url:URL.createObjectURL(file),speech:null};
-    pvVid.src=SRC.url;pvVid.load();
+    pvSrc(SRC.url);
     const D=info.dur;if(SQ.mainOut<=0||SQ.mainOut>D||SQ.file!==file.name){SQ.mainIn=0;SQ.mainOut=Math.round(D*10)/10;SQ.hookIn=Math.max(0,Math.round((D-11)*10)/10);SQ.hookOut=Math.round(Math.max(0,D-.6)*10)/10;SQ.file=file.name}
     seqFields();replan();
     if(info.audio){status('Analyserer talen (pauser og lydstyrke) …');
@@ -1184,16 +1222,28 @@ function drawTL(){const el=$('tl');if(!isSeqLike()){el.hidden=true;return}el.hid
   h+=`<div class="ph" id="ph"></div></div><div class="tlleg"><span><i class="src"></i>Jeres optagelse</span><span><i class="gfx"></i>Grafik</span><span><i class="mk tr"></i>Overgang</span><span><i class="mk lt"></i>Navneskilt / følg</span>${PLAN.reel?`<span>${PLAN.cuts} klip</span>`:''}<span class="tot">I alt ${fmtT(tot)}</span></div>`;
   el.innerHTML=h;el.querySelector('.tlbar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();T=(e.clientX-r.left)/r.width*tot;playing=false;$('play').textContent='▶';restartAudio()}}
 
-/* preview: drives one hidden <video> through the sequence */
-const pvVid=document.createElement('video');pvVid.muted=true;pvVid.playsInline=true;pvVid.preload='auto';
+/* preview: two hidden <video>s take turns – the idle one is parked on the next cut before it
+   comes, so jump cuts never wait for a seek. The last good frame is held instead of black. */
+const mkVid=()=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';return v};
+const pvVid=mkVid(),pvVid2=mkVid(),PV=[pvVid,pvVid2];let pvA=0;
+const pvHold=document.createElement('canvas');let pvHeld=false;
+function pvSrc(url){for(const v of PV){v.src=url;v.load();v._it=null}pvHeld=false}
+const nextSrc=(pl,it)=>{let f=false;for(const s of pl.seq){if(f)return s.k==='src'?s:null;if(s===it)f=true}return null};
 function seqPreviewFrame(c,W,H){
   const pl=PLAN;if(!pl){rect(c,0,0,W,H,INK);return}
   const t=Math.min(T,pl.tot-1e-3),it=itemAt(pl,t);let fr=null;
-  if(it.k==='src'&&pvVid.readyState>=2){const want=it.src+(t-it.at);
-    if(Math.abs(pvVid.currentTime-want)>.3||(!playing&&Math.abs(pvVid.currentTime-want)>.04))pvVid.currentTime=want;
-    if(playing&&pvVid.paused)pvVid.play().catch(()=>{});if(!playing&&!pvVid.paused)pvVid.pause();
-    fr={img:pvVid,w:pvVid.videoWidth,h:pvVid.videoHeight}}
-  else if(!pvVid.paused)pvVid.pause();
+  if(it.k==='src'){const want=it.src+(t-it.at);let v=PV[pvA];const o=PV[1-pvA];
+    if(v._it!==it&&o._it===it&&o.readyState>=2&&!o.seeking){pvA=1-pvA;v.pause();v=o}
+    if(v.readyState>=1){const off=Math.abs(v.currentTime-want);
+      if(off>(playing?.3:.04)&&!(v.seeking&&v._it===it)){v.currentTime=want}v._it=it;
+      if(playing&&v.paused)v.play().catch(()=>{});if(!playing&&!v.paused)v.pause()}
+    /* park the other player on the next cut */
+    const nx=nextSrc(pl,it),idle=PV[1-pvA];
+    if(nx&&nx.src!==it.src+it.dur&&nx.at-t<2.5&&idle._it!==nx&&idle.readyState>=1){idle.pause();idle.currentTime=nx.src;idle._it=nx}
+    if(v.readyState>=2&&!v.seeking&&v.videoWidth){const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*k),h=Math.round(v.videoHeight*k);
+      if(pvHold.width!==w||pvHold.height!==h){pvHold.width=w;pvHold.height=h}pvHold.getContext('2d').drawImage(v,0,0,w,h);pvHeld=true}
+    if(pvHeld)fr={img:pvHold,w:pvHold.width,h:pvHold.height}}
+  else for(const v of PV)if(!v.paused)v.pause();
   if(it.k==='tpl'&&it.tpl==='gi'){const o=it.o;media.forEach((m,i)=>{if(!m||!m.video)return;const want=vTime(i,t-it.at,o);if(Math.abs(m.el.currentTime-want)>.3)m.el.currentTime=want;if(playing&&m.el.paused)m.el.play().catch(()=>{})})}
   drawSeq(c,t,W,H,pl,fr);
   const ph=$('ph');if(ph)ph.style.left=(t/pl.tot*100)+'%'}
@@ -1227,7 +1277,7 @@ async function exportSeq(fmt,reel){
       c.fillStyle=INK;c.fillRect(0,0,W,H);drawSeq(c,t,W,H,pl,fr);
       const vf=frameOut(c,W,H,f);enc.encode(vf,{keyFrame:f%Math.round(FPS*2)===0});vf.close();
       while(enc.encodeQueueSize>4)await sleep(2);if(sink)await sink.drain();
-      if(f%10===0){const el=(performance.now()-t0)/1000,eta=el/(f+1)*(N-f-1);$('pbar').style.width=((f+1)/N*92)+'%';status(`Billede ${f+1} af ${N} · ca. ${Math.ceil(eta/60)} min. tilbage`)}}
+      if(f%10===0){const el=(performance.now()-t0)/1000,eta=el/(f+1)*(N-f-1);$('pbar').style.width=((f+1)/N*92)+'%';status(`Billede ${f+1} af ${N} · ${(Math.max(1,f+1)/Math.max(.001,el)).toFixed(1)} billeder/sek. · ca. ${Math.ceil(eta/60)} min. tilbage${YUV_MODE?' · farver via '+YUV_MODE:''}`)}}
     await enc.flush();if(sink)await sink.drain()}catch(e){if(sink)await sink.abort();throw e}finally{try{enc.close()}catch(e){}vs.close();if(gsrc)closePanels(gsrc)}
   if(!desc)throw new Error('Ingen video-header fra encoderen.');
   status('Mixer og koder lyden …');await prepAudio(pl);
@@ -1427,7 +1477,7 @@ seg('mode','mode');seg('tpl','tpl');seg('fmt','fmt');renderFields();sizePreview(
 $('mode').addEventListener('click',()=>applyMode());applyMode();
 Promise.all([...[400,500,700].map(w=>document.fonts.load(`${w} 100px Poppins`)),ICON.decode().catch(()=>{}),WORD.decode().catch(()=>{})]).finally(()=>requestAnimationFrame(t=>{last=t;frame(t)}));
 window.__dip={state,TPL,media,opts,loadSource,loadVoice,makePack,setDir:d=>{DIR=d},exportSeqForTest:async f=>{const fr={n:30000,d:1000};setFps(fr.n,fr.d);return exportSeq(f)},
-  renderStill:(tpl,t,W,H,over)=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle=TPL[tpl].overlay?'#0047FF':INK;c.fillRect(0,0,W,H);TPL[tpl].draw(c,t,W,H,opts(tpl,over||{}));return cv.toDataURL('image/png')},getPlan:()=>PLAN,seqFields,replan,renderAt:t=>{T=t;playing=false},reelLoad,findHooks:()=>findHooks(),buildReelPlan:()=>buildReelPlan(),reelFields,exportReelForTest:async()=>{setFps(60000,1000);return exportSeq('v',true)},setTpl:k=>{state.tpl=k;renderFields();syncDur();for(const x of $('tpl').children)x.setAttribute('aria-pressed',x.dataset.v===k)}};
+  renderStill:(tpl,t,W,H,over)=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle=TPL[tpl].overlay?'#0047FF':INK;c.fillRect(0,0,W,H);TPL[tpl].draw(c,t,W,H,opts(tpl,over||{}));return cv.toDataURL('image/png')},getPlan:()=>PLAN,seqFields,replan,renderAt:t=>{T=t;playing=false},yuvCheck:(W,H)=>{YUV_PICK[W+'x'+H]=true;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#ff0000');g.addColorStop(.3,GREEN);g.addColorStop(.6,'#0000ff');g.addColorStop(1,WHITE);c.fillStyle=g;c.fillRect(0,0,W,H);TPL.lt.draw(c,1.5,W,H,opts('lt'));c.fillStyle=RED;c.fillRect(W*.1+1,H*.1+1,W*.3,H*.2);const t0=performance.now();frameOutCPU(c,W,H,0).close();const t1=performance.now();const a=I420.slice();frameOut(c,W,H,0).close();const t2=performance.now();let mx=0,n=0;for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-I420[i]);if(d>mx)mx=d;if(d>1)n++}return{gpu:!!YUVG,max:mx,over1:n,cpuMs:t1-t0,gpuMs:t2-t1}},reelLoad,findHooks:()=>findHooks(),buildReelPlan:()=>buildReelPlan(),reelFields,exportReelForTest:async()=>{setFps(60000,1000);return exportSeq('v',true)},setTpl:k=>{state.tpl=k;renderFields();syncDur();for(const x of $('tpl').children)x.setAttribute('aria-pressed',x.dataset.v===k)}};
 }
 </script>
 </body>
