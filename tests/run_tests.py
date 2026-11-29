@@ -19,9 +19,10 @@ GOLD = ROOT / 'tests' / 'golden'
 UPDATE = '--update' in sys.argv
 W, H = 960, 540
 FRAMES = [('in', 2.0), ('in', 4.0), ('gi', 1.2), ('gi', 4.0), ('lt', 1.5), ('ch', 1.5), ('qt', 3.0),
-          ('fo', 2.0), ('tr', 0.75), ('ou', 3.0), ('th', 0.0), ('rh', 1.2), ('re', 2.0)]
+          ('fo', 2.0), ('tr', 0.75), ('ou', 3.0), ('th', 0.0), ('rh', 1.2), ('re', 2.0), ('rb', 2.0)]
 # reel graphics are 9:16 and get their text from the reel settings
-OVER = {'rh': {'text': 'Jeg skal forsvare, *at jeg går påklædt*', 'tag': '#ForsvarTørklædet', 'dur': 5}, 're': {}}
+OVER = {'rh': {'text': 'Jeg skal forsvare, *at jeg går påklædt*', 'tag': '#ForsvarTørklædet', 'ep': '24', 'dur': 5},
+        're': {'tag': '#ForsvarTørklædet', 'ep': '24'}, 'rb': {'tag': '#ForsvarTørklædet', 'ep': '24', 'dur': 10}}
 
 ok = True
 
