@@ -21,6 +21,19 @@ Vil I bruge jeres eget domæne (fx `grafik.dipodcast.dk`), skrives det under **S
 
 Erstat `index.html` med en ny version (Add file → Upload files) – siden opdateres af sig selv.
 
+## Nyt i 1.12: Ord-effekter, episode-mærkat
+
+**Reel → 6 · Ord-effekter**: ord eller tal, der popper op på et bestemt tidspunkt i klippet.
+- *Stort ord* – et eller få ord på en grøn blok, der slår ind (fx FRIHED).
+- *Markering* – en sætning, hvor en grøn overstregning fejer ind bag ordene linje for linje.
+- *Tal/fakta* – et stort grønt tal, der tæller op, med en kort forklaring under.
+
+Placering *Øverst* (under episode-mærkatet), *Midt* (over brystet) eller *Nederst*. Står navneskilt eller
+citat i midten samtidig, flyttes ordet op – et tal-kort venter i stedet til bagefter. Lille pop-lyd kan slås fra.
+
+Episoden vises nu tre steder: "SENESTE EPISODE · EP. #24" i hooket, "EP. #24 | #ForsvarTørklædet" øverst
+gennem klippet, og "Se hele episode #24" på slutkortet. Ingen swoosh på første billede længere.
+
 ## Nyt i 1.10: Citater i reelen
 
 Under **Reel → 5 · Citater på skærmen**: tryk **+ Tilføj citat**, skriv tidspunktet i klippet (fx `1:42`)

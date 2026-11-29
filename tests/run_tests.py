@@ -19,10 +19,11 @@ GOLD = ROOT / 'tests' / 'golden'
 UPDATE = '--update' in sys.argv
 W, H = 960, 540
 FRAMES = [('in', 2.0), ('in', 4.0), ('gi', 1.2), ('gi', 4.0), ('lt', 1.5), ('ch', 1.5), ('qt', 3.0),
-          ('fo', 2.0), ('tr', 0.75), ('ou', 3.0), ('th', 0.0), ('rh', 1.2), ('re', 2.0), ('rb', 2.0)]
+          ('fo', 2.0), ('tr', 0.75), ('ou', 3.0), ('th', 0.0), ('rh', 1.2), ('re', 2.0), ('rb', 2.0), ('rp', 1.0)]
 # reel graphics are 9:16 and get their text from the reel settings
 OVER = {'rh': {'text': 'Jeg skal forsvare, *at jeg går påklædt*', 'tag': '#ForsvarTørklædet', 'ep': '24', 'dur': 5},
-        're': {'tag': '#ForsvarTørklædet', 'ep': '24'}, 'rb': {'tag': '#ForsvarTørklædet', 'ep': '24', 'dur': 10}}
+        're': {'tag': '#ForsvarTørklædet', 'ep': '24'}, 'rb': {'tag': '#ForsvarTørklædet', 'ep': '24', 'dur': 10},
+        'rp': {'text': 'Det er *min* ret', 'style': 'word', 'pos': 'mid'}}
 
 ok = True
 
@@ -151,6 +152,7 @@ def export_reel(pg):
     pg.wait_for_function("/Klar|Kunne ikke/.test(document.getElementById('status').textContent)", timeout=120000)
     pg.fill('#rlText', 'Test af *hook*')
     pg.fill('#rlName', 'Elias Lamrabet')
+    pg.evaluate("(()=>{const r=window.__dip.state.reel;r.quotes=[{src:12,text:'Test af *citat*',dur:0}];r.pops=[{src:15,text:'73 %',sub:'test',style:'stat',pos:'mid'}];window.__dip.replan()})()")
     pl = pg.evaluate("(()=>{const p=window.__dip.buildReelPlan();return{tot:p.tot,cuts:p.cuts,hook:p.seq[0].hook===true}})()")
     pg.select_option('#res', 'hd')
     t0 = time.time()
