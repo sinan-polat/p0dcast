@@ -225,17 +225,13 @@ function greenExit(c,t,W,H,u,E){const p=inCubic(prog(t,E,E+.55));if(p>0){const t
 function introT(c,t,W,H,o){
   const u=U(W,H),V=H>W;rect(c,0,0,W,H,INK);
   const ih=(V?470:560)*u,k=ih/ICON.naturalHeight,iw=ICON.naturalWidth*k,ww=WORD.naturalWidth*(ih/WORD.naturalHeight),gap=(LK.ix-WORD.naturalWidth)*ih/LK.h,gw=iw+gap+ww;
-  const tag=o.tag||'';const tfs=fit(c,500,64*u,tag,gw*.96);
-  const block=ih+60*u+12*u+70*u+tfs*1.05,gx=(W-gw)/2,gy=(H-block)/2;
+  const gx=(W-gw)/2,gy=(H-ih)/2;
   let p=prog(t,.45,.95);
   if(p>0)img(c,ICON,gx+ww+gap+iw/2,gy+ih/2,ih*Math.max(.01,outBack(p,2.2)),(10*(1-outCubic(p)))*Math.PI/180);
   if(WORD.naturalWidth){const kk=ih/WORD.naturalHeight,wx=gx;
     BANDS.forEach(([a,b],i)=>{const q=outCubic(prog(t,.8+i*.12,.8+i*.12+.45));if(q<=0)return;
       const ya=Math.round(a*kk),yb=Math.round(b*kk),off=Math.round((1-q)*(yb-ya)),vh=yb-ya-off;if(vh<=0)return;
       c.drawImage(WORD,0,a,WORD.naturalWidth,vh/kk,wx,gy+ya+off,ww,vh)})}
-  p=outExpo(prog(t,1.45,2.0));if(p>0)rect(c,gx,gy+ih+60*u,gw*p,12*u,GREEN);
-  p=outCubic(prog(t,1.75,2.3));
-  if(p>0&&tag){c.save();c.globalAlpha=p;setFont(c,500,tfs);const m=ink(c,tag);textTop(c,tag,(W-m.w)/2,gy+ih+142*u+(1-p)*40*u,SOFT);c.restore()}
   swipe(c,t,W,H,u);greenExit(c,t,W,H,u,3.35);
 }
 
@@ -450,7 +446,7 @@ const DEF={mode:'seq',tpl:'lt',fmt:'h',
   seq:{voice:false,voff:0,snap:true,hook:true,hookIn:0,hookOut:0,intro:'gi',mainIn:0,mainOut:0,lt:true,ltName:'Aqeel Abu Osama',ltAt:2,fo:true,foAt:20,ou:true,lut:true,zoom:true,bug:true,bed:true,fx:.45,fy:.33,file:''},
   lib:{episodes:[{ep:'24',tag:'#ForsvarTørklædet'}],speakers:['Elias Lamrabet','Taimullah Abu-Laban','Aqeel Abu Osama']},
   reel:{nameAt:-1,pops:[],popSfx:true,ep:'24',epText:'Seneste episode',badge:true,hookSfx:false,quotes:[],file:'',start:0,end:0,hook:true,hookAuto:true,hookIdx:0,hookIn:0,hookOut:0,tag:'#ForsvarTørklædet',hookText:'',tight:true,gap:.6,punch:true,name:'',endCard:true,bug:false,lut:false,scale:1,px:0,py:0},
-  in:{tag:'Det islamiske perspektiv på livets spørgsmål'},
+  in:{},
   th:{kind:'yt',ep:'24',title:'#ForsvarTørklædet',sub:'Særepisode',frames:[0,1,2,3].map(()=>({fx:.5,fy:.3,zoom:1}))},
   lt:{name:'Aqeel Abu Osama',sub:'',batch:''},
   ch:{kicker:'Del 2',title:'Forbuddet'},
@@ -478,7 +474,7 @@ const inp=(id,lab,val,area)=>`<div><label for="${id}">${lab}</label>${area?`<tex
 function bind(id,obj,key,after){const el=$(id);el.oninput=e=>{obj[key]=e.target.value;persist();after&&after()}}
 function renderFields(){
   const f=$('fields'),k=state.tpl,s=state[k];
-  if(k==='in'){f.innerHTML=`<fieldset><legend>Tekst</legend>${inp('a1','Undertitel',s.tag)}<p class="note">Logo og animation er faste.</p></fieldset>`;bind('a1',s,'tag')}
+  if(k==='in'){f.innerHTML=`<fieldset><legend>Intro</legend><p class="note">Introen er kun logoet – der er intet at udfylde. Logo og animation er faste.</p></fieldset>`}
   else if(k==='lt'){f.innerHTML=`<fieldset><legend>Tekst</legend>${inp('a1','Navn',s.name)}${inp('a2','Undertekst',s.sub)}
     ${inp('a3','Flere navne på én gang (ét pr. linje – valgfrit)',s.batch,true)}<p class="note">Lange navne gøres automatisk mindre, så boksen holder marginen. Står der navne i feltet, eksporteres ét navneskilt pr. navn i en ZIP.</p></fieldset>`;
     bind('a1',s,'name');bind('a2',s,'sub');bind('a3',s,'batch')}
