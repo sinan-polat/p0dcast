@@ -445,7 +445,7 @@ const TPL={
 const DEF={mode:'seq',tpl:'lt',fmt:'h',
   seq:{voice:false,voff:0,snap:true,hook:true,hookIn:0,hookOut:0,intro:'gi',mainIn:0,mainOut:0,lt:true,ltName:'Aqeel Abu Osama',ltAt:2,fo:true,foAt:20,ou:true,lut:true,zoom:true,bug:true,bed:true,fx:.45,fy:.33,file:''},
   lib:{episodes:[{ep:'24',tag:'#ForsvarTørklædet'}],speakers:['Elias Lamrabet','Taimullah Abu-Laban','Aqeel Abu Osama']},
-  reel:{nameAt:-1,pops:[],popSfx:true,ep:'24',epText:'Seneste episode',badge:true,hookSfx:false,quotes:[],file:'',start:0,end:0,hook:true,hookAuto:true,hookIdx:0,hookIn:0,hookOut:0,tag:'#ForsvarTørklædet',hookText:'',tight:true,gap:.6,punch:true,name:'',endCard:true,bug:false,lut:false,scale:1,px:0,py:0},
+  reel:{nameAt:-1,pops:[],popSfx:true,ep:'24',epText:'Seneste episode',badge:true,hookSfx:false,quotes:[],file:'',start:0,end:0,hook:true,hookAuto:true,hookIdx:0,hookIn:0,hookOut:0,tag:'#ForsvarTørklædet',hookText:'',tight:true,gap:.6,punch:true,name:'',endCard:true,bug:false,lut:false,scale:1,px:0,py:0,frames:[]},
   in:{},
   th:{kind:'yt',ep:'24',title:'#ForsvarTørklædet',sub:'Særepisode',frames:[0,1,2,3].map(()=>({fx:.5,fy:.3,zoom:1}))},
   lt:{name:'Aqeel Abu Osama',sub:'',batch:''},
@@ -460,6 +460,7 @@ let state=JSON.parse(JSON.stringify(DEF));
 try{const s=JSON.parse(localStorage.getItem('dip-gen2')||'null');if(s)for(const k in DEF)if(s[k]!==undefined)state[k]=typeof DEF[k]==='object'?Object.assign({},DEF[k],s[k]):s[k]}catch(e){}
 /* 1.15: the podcast name is no longer the default line under the name tag */
 if(state.lt&&state.lt.sub==='Det Islamiske Perspektiv')state.lt.sub='';
+if(state.reel&&!Array.isArray(state.reel.frames))state.reel.frames=[];
 const isSeqLike=()=>state.mode==='seq'||state.mode==='reel';
 let persistT=0;const persistNow=()=>{clearTimeout(persistT);try{localStorage.setItem('dip-gen2',JSON.stringify(state))}catch(e){}};
 const persist=()=>{clearTimeout(persistT);persistT=setTimeout(persistNow,250)};/* saved after a short pause, not on every keystroke */
@@ -1175,7 +1176,7 @@ function drawSrcFrame(c,img,iw,ih,W,H,z){
 function drawSeq(c,t,W,H,pl,frame){
   const it=itemAt(pl,t);
   if(it.k==='src'){if(frame){const z=it.kb?it.kb[0]+(it.kb[1]-it.kb[0])*clamp((t-it.at)/it.dur):zoomAt(it,it.src+(t-it.at));
-      (pl.reel?drawReelFrame:drawSrcFrame)(c,frame.img,frame.w,frame.h,W,H,z)}else rect(c,0,0,W,H,INK)}
+      (pl.reel?drawReelFrame:drawSrcFrame)(c,frame.img,frame.w,frame.h,W,H,z,it.src+(t-it.at))}else rect(c,0,0,W,H,INK)}
   else{c.save();TPL[it.tpl].draw(c,Math.min(t-it.at,it.dur-1e-3),W,H,it.o);c.restore()}
   for(const o of pl.ov){const lt=t-o.at,d=TPL[o.tpl].dur(o.o);if(lt>=0&&lt<d){c.save();TPL[o.tpl].draw(c,lt,W,H,o.o);c.restore()}}
   if(pl.fadeEnd){const p=prog(t,pl.tot-.7,pl.tot);if(p>0){c.fillStyle=`rgba(0,0,0,${p})`;c.fillRect(0,0,W,H)}}}
@@ -1482,10 +1483,13 @@ function blurFill(c,src,iw,ih,W,H,key){
     xa.imageSmoothingQuality='high';xa.drawImage(blurB,0,0,aw,ah);
     xb.imageSmoothingQuality='high';xb.drawImage(blurA,0,0,bw,bh)}
   c.save();c.imageSmoothingQuality='high';c.drawImage(blurB,0,0,W,H);c.fillStyle='rgba(25,24,24,.55)';c.fillRect(0,0,W,H);c.restore()}
-function drawReelFrame(c,img,iw,ih,W,H,z){
+/* framing for a source time: a custom piece ("eget udsnit") wins over the clip's general framing */
+function frameFor(st){const F=RL.frames||[];if(st!=null)for(const f of F)if(st>=f.a&&st<f.b)return f;return RL}
+function curSrcT(t){const pl=PLAN;if(!pl||!pl.reel)return null;for(const s of pl.seq)if(s.k==='src'&&t>=s.at&&t<s.at+s.dur)return s.src+(t-s.at);return null}
+function drawReelFrame(c,img,iw,ih,W,H,z,st){const fr=frameFor(st);
   let src=img,sw=iw,sh=ih;
   if(RL.lut){const g=getGrader();if(g){const k=Math.min(1,Math.max(W,H)*1.1/Math.max(iw,ih));sw=Math.round(iw*k);sh=Math.round(ih*k);src=g.cached(img,sw,sh)}}
-  const cover=Math.max(W/sw,H/sh),s1=cover*RL.scale,x1=(W-sw*s1)/2+RL.px*W,y1=(H-sh*s1)/2+RL.py*H;
+  const cover=Math.max(W/sw,H/sh),s1=cover*fr.scale,x1=(W-sw*s1)/2+fr.px*W,y1=(H-sh*s1)/2+fr.py*H;
   /* punch-in / slow push zoom toward the upper-middle of the frame (where the face usually is) */
   const Fx=W/2,Fy=H*.38,x=Fx-(Fx-x1)*z,y=Fy-(Fy-y1)*z,dw=sw*s1*z,dh=sh*s1*z;
   if(x>0||y>0||x+dw<W||y+dh<H)blurFill(c,src,sw,sh,W,H,img.timestamp);
@@ -1603,16 +1607,16 @@ async function ffExport(){
     else{await deliver(r.files,r.dir+'.zip');status(`Renderpakken er klar: tryk “Gem filen”, pak ${r.dir}.zip ud i mappen hvor klippet ligger, og dobbeltklik på Lav_video.bat.`)}}
   catch(e){fail(e)}finally{end(was);DIR=null}}
 async function reelLoad(file){if(!file)return;await loadSource(file);if(!SRC||SRC.file!==file)return;
-  if(RL.file!==file.name){Object.assign(RL,{file:file.name,start:0,end:Math.round(SRC.info.dur*10)/10,hookAuto:true,hookIdx:0,px:0,py:0,scale:1})}
+  if(RL.file!==file.name){Object.assign(RL,{file:file.name,start:0,end:Math.round(SRC.info.dur*10)/10,hookAuto:true,hookIdx:0,px:0,py:0,scale:1,frames:[]})}
   HOOKS=findHooks();persist();reelFields();replan();T=0;
   if(SRC.speech)status(`Klar: ${fmtT(SRC.info.dur)} · hook fundet · ${PLAN?PLAN.cuts:0} klip efter stramning · reel på ${fmtT(PLAN?PLAN.tot:0)}. Tjek forløbet og eksportér.`)}
 
 /* drag to move, scroll to zoom (reel mode) */
 {let drag=null;
-  pv.addEventListener('pointerdown',e=>{if(state.mode!=='reel'||!SRC)return;drag={x:e.clientX,y:e.clientY,px:RL.px,py:RL.py};pv.setPointerCapture(e.pointerId);pv.style.cursor='grabbing'});
-  pv.addEventListener('pointermove',e=>{if(!drag)return;const r=pv.getBoundingClientRect();RL.px=Math.max(-1.5,Math.min(1.5,drag.px+(e.clientX-drag.x)/r.width));RL.py=Math.max(-1.5,Math.min(1.5,drag.py+(e.clientY-drag.y)/r.height))});
+  pv.addEventListener('pointerdown',e=>{if(state.mode!=='reel'||!SRC)return;const tg=frameFor(curSrcT(T));drag={x:e.clientX,y:e.clientY,px:tg.px,py:tg.py,tg};pv.setPointerCapture(e.pointerId);pv.style.cursor='grabbing'});
+  pv.addEventListener('pointermove',e=>{if(!drag)return;const r=pv.getBoundingClientRect();drag.tg.px=Math.max(-1.5,Math.min(1.5,drag.px+(e.clientX-drag.x)/r.width));drag.tg.py=Math.max(-1.5,Math.min(1.5,drag.py+(e.clientY-drag.y)/r.height))});
   const stop=()=>{if(drag){drag=null;pv.style.cursor='';persist()}};pv.addEventListener('pointerup',stop);pv.addEventListener('pointercancel',stop);
-  pv.addEventListener('wheel',e=>{if(state.mode!=='reel'||!SRC)return;e.preventDefault();RL.scale=Math.max(.3,Math.min(2.5,RL.scale*Math.exp(-e.deltaY*.0015)));const s=$('rlScale');if(s){s.value=RL.scale;s.previousElementSibling.textContent=`Skalering (${Math.round(RL.scale*100)} %)`}persist()},{passive:false})}
+  pv.addEventListener('wheel',e=>{if(state.mode!=='reel'||!SRC)return;e.preventDefault();const tg=frameFor(curSrcT(T));tg.scale=Math.max(.3,Math.min(2.5,tg.scale*Math.exp(-e.deltaY*.0015)));if(tg!==RL){const o2=document.querySelector(`[data-fz="${RL.frames.indexOf(tg)}"]`);if(o2){o2.value=tg.scale;o2.previousElementSibling.querySelector('output').textContent=Math.round(tg.scale*100)+' %'}persist();return}const s=$('rlScale');if(s){s.value=RL.scale;s.previousElementSibling.textContent=`Skalering (${Math.round(RL.scale*100)} %)`}persist()},{passive:false})}
 
 /* ================= Reel panel: episode + speaker menus, one open section at a time ================= */
 let RL_OPEN='klip';
@@ -1625,7 +1629,7 @@ const plural=(n,a,b)=>`${n} ${n===1?a:b}`;
 
 function reelSums(){const r=RL,h=SRC&&SRC.speech?hookWin():null,v=SRC?SRC.info.video:null;
   return{klip:SRC?`${SRC.file.name} · bruger ${fmtT(r.start)}–${fmtT(r.end||SRC.info.dur)}`:'Vælg et klip for at starte',
-    billede:SRC?`${Math.round(r.scale*100)} % · klippet er ${v.h>v.w?'lodret':'vandret'}`:'—',
+    billede:SRC?`${Math.round(r.scale*100)} % · klippet er ${v.h>v.w?'lodret':'vandret'}${(r.frames||[]).length?` · ${r.frames.length} eget udsnit`:''}`:'—',
     hook:!r.hook?'Fra':h?`${fmtT(h.s)}–${fmtT(h.e)}${r.hookText?' · med overskrift':''}`:'Findes automatisk',
     klipning:`${r.tight?`Pauser over ${r.gap.toFixed(1).replace('.',',')} s klippes ud`:'Ingen klip i pauser'}${r.punch?' · zoom':''}${PLAN&&PLAN.reel?` · ${PLAN.cuts} klip`:''}`,
     citater:(r.quotes||[]).length?plural(r.quotes.length,'citat','citater'):'Ingen endnu',
@@ -1659,7 +1663,14 @@ function reelFields(){
   ${sec('billede',2,'Billedudsnit',`
     ${segB('rlFrame',Math.abs(r.scale-1)<.005&&!r.px&&!r.py?'fill':'',[['fill','Fyld skærmen'],['fit','Hele billedet'],['center','Centrér']])}
     <div><label for="rlScale">Zoom <output id="rlScaleV">${Math.round(r.scale*100)} %</output></label><input type="range" id="rlScale" min="0.3" max="2.5" step="0.01" value="${r.scale}"></div>
-    <p class="note">Træk i preview-billedet for at flytte, scroll for at zoome.</p>`)}
+    <p class="note">Træk i preview-billedet for at flytte, scroll for at zoome.</p>
+    ${(r.frames||[]).map((f,i)=>`<div class="item"><div class="ihead"><b>Eget udsnit ${i+1}</b><button type="button" class="x" data-fgo="${i}" title="Vis i preview">▶</button><button type="button" class="x" data-fdel="${i}" aria-label="Fjern eget udsnit ${i+1}">✕</button></div>
+      <div class="row"><div><label for="rlFa${i}">Fra</label>${tin('rlFa'+i,fmtT(f.a),'0:00','rlFan'+i)}</div><div><label for="rlFb${i}">Til</label>${tin('rlFb'+i,fmtT(f.b),'0:00','rlFbn'+i)}</div></div>
+      <div><label for="rlFz${i}">Zoom <output>${Math.round(f.scale*100)} %</output></label><input type="range" id="rlFz${i}" data-fz="${i}" min="0.3" max="2.5" step="0.01" value="${f.scale}"></div>
+      <div class="row"><button type="button" class="ghost sm" data-fc="${i}">Centrér</button><button type="button" class="ghost sm" data-fl="${i}">Som resten</button></div>
+      <p class="note" id="rlFi${i}"></p></div>`).join('')}
+    <button type="button" class="ghost" id="rlFadd" ${SRC?'':'disabled'}>＋ Eget udsnit fra preview-tiden</button>
+    <p class="note">Til et stykke, hvor kameraet skifter til en anden person. Stil preview på stykket, tryk knappen, og træk billedet på plads – resten af klippet rører sig ikke.</p>`)}
   ${sec('hook',3,'Hook i starten',`
     ${sw('rlHook',r.hook,'Start med et hook fra klippet','De stærkeste sekunder findes automatisk')}
     <div class="stepper"><button type="button" class="ghost sm" id="rlPrev" aria-label="Forrige forslag">‹</button>
@@ -1725,6 +1736,21 @@ function reelFields(){
   el.querySelectorAll('#rlFrame button').forEach(b=>b.onclick=()=>{const k=b.dataset.v;
     if(k==='fill'){r.scale=1;r.px=0;r.py=0}else if(k==='fit'&&SRC){const v=SRC.info.video;r.scale=Math.min(9/v.w,16/v.h)/Math.max(9/v.w,16/v.h);r.px=0;r.py=0}else{r.px=0;r.py=0}
     persist();reelFields()});
+  r.frames=r.frames||[];
+  const fInfo=()=>r.frames.forEach((f,i)=>{const e2=$('rlFi'+i);if(!e2)return;const bad=!(f.b>f.a);const ov=r.frames.some((g,j)=>j!==i&&g.a<f.b&&f.a<g.b);
+    e2.textContent=bad?'"Til" skal ligge efter "Fra".':ov?'Overlapper et andet eget udsnit – det første på listen bruges.':`${(f.b-f.a).toFixed(1).replace('.',',')} sek. Stil preview inden for tiden og træk i billedet.`;e2.style.color=bad||ov?'#E07070':''});
+  $('rlFadd').onclick=()=>{const st=curSrcT(T);const a=Math.floor((st??r.start)*10+1e-6)/10;
+    r.frames.push({a,b:Math.round((a+4)*10)/10,px:RL.px,py:RL.py,scale:RL.scale});r.frames.sort((p,q)=>p.a-q.a);up();reelFields()};
+  r.frames.forEach((f,i)=>{
+    timeField('rlFa'+i,'rlFan'+i,()=>f.a,v=>{if(v>=0)f.a=v},{absolute:true});
+    timeField('rlFb'+i,'rlFbn'+i,()=>f.b,v=>{if(v>=0)f.b=v},{absolute:true});
+    $('rlFz'+i).oninput=e=>{f.scale=+e.target.value;e.target.previousElementSibling.querySelector('output').textContent=Math.round(f.scale*100)+' %';persist()}});
+  el.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{r.frames.splice(+b.dataset.fdel,1);up();reelFields()});
+  el.querySelectorAll('[data-fc]').forEach(b=>b.onclick=()=>{const f=r.frames[+b.dataset.fc];f.px=0;f.py=0;persist()});
+  el.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{const f=r.frames[+b.dataset.fl];f.px=r.px;f.py=r.py;f.scale=r.scale;persist();reelFields()});
+  el.querySelectorAll('[data-fgo]').forEach(b=>b.onclick=()=>{const f=r.frames[+b.dataset.fgo],pl=PLAN;if(!pl)return;
+    for(const s of pl.seq)if(s.k==='src'){const x=Math.max(f.a,s.src)+.05;if(x<s.src+s.dur&&x<f.b){T=s.at+(x-s.src);playing=false;return}}});
+  fInfo();
   $('rlScale').oninput=e=>{r.scale=+e.target.value;$('rlScaleV').textContent=Math.round(r.scale*100)+' %';persist();refreshSums()};
   /* hook */
   $('rlHook').onchange=e=>{r.hook=e.target.checked;up()};
@@ -1788,14 +1814,14 @@ const ffEven=x=>Math.max(2,2*Math.round(x/2));
 const ffEsc=s=>String(s).replace(/\\/g,'/').replace(/'/g,"'\\\\\\''");
 
 /* geometry of the clip inside the W×H frame for zoom z – same maths as drawReelFrame */
-function ffGeom(W,H,sw,sh,z){
-  const cover=Math.max(W/sw,H/sh),s1=cover*RL.scale,x1=(W-sw*s1)/2+RL.px*W,y1=(H-sh*s1)/2+RL.py*H;
+function ffGeom(W,H,sw,sh,z,fr=RL){
+  const cover=Math.max(W/sw,H/sh),s1=cover*fr.scale,x1=(W-sw*s1)/2+fr.px*W,y1=(H-sh*s1)/2+fr.py*H;
   const Fx=W/2,Fy=H*.38,x=Fx-(Fx-x1)*z,y=Fy-(Fy-y1)*z,s=s1*z,dw=sw*s,dh=sh*s;
   return{s1,x1,y1,Fx,Fy,x,y,s,dw,dh,covers:x<=.5&&y<=.5&&x+dw>=W-.5&&y+dh>=H-.5}}
 const ffLUT=()=>RL.lut?"scale=in_color_matrix=bt709:in_range=tv,format=gbrp,lut3d=file=lut.cube:interp=tetrahedral,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,":'';
 /* one constant-zoom piece of the clip: [in] -> [out] */
-function ffFrame(inL,outL,W,H,sw,sh,z,id){
-  const g=ffGeom(W,H,sw,sh,z),L=ffLUT();
+function ffFrame(inL,outL,W,H,sw,sh,z,id,fr=RL){
+  const g=ffGeom(W,H,sw,sh,z,fr),L=ffLUT();
   if(g.covers){const cw=Math.min(sw,W/g.s),ch=Math.min(sh,H/g.s),cx=Math.max(0,Math.min(sw-cw,-g.x/g.s)),cy=Math.max(0,Math.min(sh-ch,-g.y/g.s));
     return`[${inL}]crop=w=${ffN(cw)}:h=${ffN(ch)}:x=${ffN(cx)}:y=${ffN(cy)}:exact=1,${L}scale=${W}:${H}:flags=bicubic,setsar=1[${outL}]`}
   /* smaller than the frame: soft blurred, darkened copy behind (as in the preview) */
@@ -1812,6 +1838,8 @@ function ffKenBurns(W,H,z0,z1,D){
   const L=`${ffN(Fx)}-${ffN(Fx)}/${z}`,R=`${ffN(Fx)}+${ffN(W-Fx)}/${z}`,T=`${ffN(Fy)}-${ffN(Fy)}/${z}`,B=`${ffN(Fy)}+${ffN(H-Fy)}/${z}`;
   return`perspective=x0='${L}':y0='${T}':x1='${R}':y1='${T}':x2='${L}':y2='${B}':x3='${R}':y3='${B}':interpolation=cubic:eval=frame,`}
 
+/* split a source range at the edges of the custom framing pieces */
+function ffCut(a,b){const xs=[a];for(const fr of RL.frames||[])for(const x of [fr.a,fr.b])if(x>a+1e-3&&x<b-1e-3)xs.push(x);xs.sort((p,q)=>p-q);xs.push(b);const out=[];for(let i=0;i+1<xs.length;i++)out.push([xs[i],xs[i+1]]);return out}
 /* Build inputs + filter graph. Every piece gets an exact number of frames on the 60 fps grid,
    so picture and the pre-mixed sound can never drift apart. */
 function ffPlan(pl,W,H){
@@ -1820,27 +1848,29 @@ function ffPlan(pl,W,H){
   /* main clip: one input, decoded once front to back; each piece is trimmed out of it */
   const runs=[];
   for(const it of pl.seq){if(it.k!=='src'||!it.main)continue;const zs=it.z;
-    for(let i=0;i<zs.length;i++){const a=i?zs[i].t:it.src,b=i+1<zs.length?zs[i+1].t:it.src+it.dur;if(b-a<1e-3)continue;runs.push({it,a,b,z:zs[i].z,at:it.at+(a-it.src)})}}
+    for(let i=0;i<zs.length;i++){const a=i?zs[i].t:it.src,b=i+1<zs.length?zs[i+1].t:it.src+it.dur;if(b-a<1e-3)continue;for(const [p,q] of ffCut(a,b))runs.push({it,a:p,b:q,z:zs[i].z,fr:frameFor((p+q)/2),at:it.at+(p-it.src)})}}
   const hook=pl.seq.find(s=>s.k==='src'&&s.hook),end=pl.seq.find(s=>s.k==='tpl');
   let mainIdx=-1,ss0=0;
   if(runs.length){ss0=Math.max(0,Math.min(...runs.map(r=>r.a))-.25);const t1=Math.max(...runs.map(r=>r.b))-ss0+.5;mainIdx=inputs.length;inputs.push({clip:true,args:['-ss',ffN(ss0),'-t',ffN(t1)]})}
   let hookIdx=-1;if(hook){hookIdx=inputs.length;inputs.push({clip:true,args:['-ss',ffN(hook.src),'-t',ffN(hook.dur+.5)]})}
   const order=[];
   for(const it of pl.seq){
-    if(it.hook){const n=F(it.at+it.dur)-F(it.at);if(n>0)order.push({kind:'hook',n,it})}
+    if(it.hook){for(const [p,q] of ffCut(it.src,it.src+it.dur)){const o0=p-it.src,o1=q-it.src,n=F(it.at+o1)-F(it.at+o0);if(n>0)order.push({kind:'hook',n,it,o0,o1,fr:frameFor((p+q)/2)})}}
     else if(it.main){for(const r of runs.filter(r=>r.it===it)){const n=F(r.at+(r.b-r.a))-F(r.at);if(n>0)order.push({kind:'run',n,r})}}
     else if(it.k==='tpl'){const n=F(it.at+it.dur)-F(it.at);if(n>0)order.push({kind:'card',n,it})}}
   const mainRuns=order.filter(o=>o.kind==='run');
   if(mainRuns.length)parts.push(mainRuns.length>1?`[${mainIdx}:v]split=${mainRuns.length}${mainRuns.map((_,i)=>`[m${i}]`).join('')}`:`[${mainIdx}:v]null[m0]`);
+  const hookRuns=order.filter(o=>o.kind==='hook').length;let hi0=0;const hookLab=i=>hookRuns>1?`h${i}`:`${hookIdx}:v`;
+  if(hookRuns>1)parts.push(`[${hookIdx}:v]split=${hookRuns}${Array.from({length:hookRuns},(_,i)=>`[h${i}]`).join('')}`);
   let mi=0;const segs=[];
   order.forEach((o,k)=>{const lab=`s${k}`;
     if(o.kind==='run'){const r=o.r,i=mi++;
       parts.push(`[m${i}]trim=start=${ffN(r.a-ss0)}:end=${ffN(r.b-ss0+.02)},setpts=PTS-STARTPTS[t${k}]`);
-      parts.push(ffFrame(`t${k}`,`f${k}`,W,H,sw,sh,r.z,k));parts.push(`[f${k}]${fit(lab,o.n)}`)}
-    else if(o.kind==='hook'){const it=o.it;
-      parts.push(`[${hookIdx}:v]trim=end=${ffN(it.dur+.02)},setpts=PTS-STARTPTS[t${k}]`);
-      parts.push(ffFrame(`t${k}`,`f${k}`,W,H,sw,sh,1,k));
-      parts.push(`[f${k}]fps=${FF_FPS},${ffKenBurns(W,H,it.kb[0],it.kb[1],it.dur)}tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${o.n},setpts=PTS-STARTPTS[${lab}]`)}
+      parts.push(ffFrame(`t${k}`,`f${k}`,W,H,sw,sh,r.z,k,r.fr));parts.push(`[f${k}]${fit(lab,o.n)}`)}
+    else if(o.kind==='hook'){const it=o.it,hi=hi0++,kz=x=>it.kb[0]+(it.kb[1]-it.kb[0])*Math.min(1,x/it.dur);
+      parts.push(`[${hookLab(hi)}]trim=start=${ffN(o.o0)}:end=${ffN(o.o1+.02)},setpts=PTS-STARTPTS[t${k}]`);
+      parts.push(ffFrame(`t${k}`,`f${k}`,W,H,sw,sh,1,k,o.fr));
+      parts.push(`[f${k}]fps=${FF_FPS},${ffKenBurns(W,H,kz(o.o0),kz(o.o1),o.o1-o.o0)}tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${o.n},setpts=PTS-STARTPTS[${lab}]`)}
     else{const idx=inputs.length,name='slutkort.mov';inputs.push({file:name,args:[]});files.push({name,tpl:o.it.tpl,o:o.it.o,dur:o.it.dur,alpha:false,phase:F(o.it.at)/FF_FPS-o.it.at});
       parts.push(`[${idx}:v]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1,${fit(lab,o.n)}`)}
     segs.push(`[${lab}]`)});
@@ -2068,7 +2098,7 @@ seg('mode','mode');seg('tpl','tpl');seg('fmt','fmt');renderFields();sizePreview(
 $('mode').addEventListener('click',()=>applyMode());applyMode();
 Promise.all([...[400,500,700].map(w=>document.fonts.load(`${w} 100px Poppins`)),ICON.decode().catch(()=>{}),WORD.decode().catch(()=>{})]).finally(()=>requestAnimationFrame(t=>{last=t;frame(t)}));
 window.__dip={state,TPL,media,opts,loadSource,loadVoice,makePack,setDir:d=>{DIR=d},exportSeqForTest:async f=>{const fr={n:30000,d:1000};setFps(fr.n,fr.d);return exportSeq(f)},
-  renderStill:(tpl,t,W,H,over)=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle=TPL[tpl].overlay?'#0047FF':INK;c.fillRect(0,0,W,H);TPL[tpl].draw(c,t,W,H,opts(tpl,over||{}));return cv.toDataURL('image/png')},getPlan:()=>PLAN,seqFields,replan,renderAt:t=>{T=t;playing=false},profile:()=>LAST_PROFILE,yuvMode:()=>YUV_MODE,yuvCheck:(W,H)=>{YUV_PICK[W+'x'+H]=true;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#ff0000');g.addColorStop(.3,GREEN);g.addColorStop(.6,'#0000ff');g.addColorStop(1,WHITE);c.fillStyle=g;c.fillRect(0,0,W,H);TPL.lt.draw(c,1.5,W,H,opts('lt'));c.fillStyle=RED;c.fillRect(W*.1+1,H*.1+1,W*.3,H*.2);const t0=performance.now();frameOutCPU(c,W,H,0).close();const t1=performance.now();const a=I420.slice();frameOut(c,W,H,0).close();const t2=performance.now();let mx=0,n=0;for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-I420[i]);if(d>mx)mx=d;if(d>1)n++}return{gpu:!!YUVG,max:mx,over1:n,cpuMs:t1-t0,gpuMs:t2-t1}},reelLoad,makeFFPack:async()=>{const r=await makeFFPack(()=>{});return r},ffPlanText:()=>{const pl=buildReelPlan();return ffPlan(pl,1080,1920).graph},findHooks:()=>findHooks(),buildReelPlan:()=>buildReelPlan(),reelFields,exportReelForTest:async()=>{setFps(60000,1000);return exportSeq('v',true)},setTpl:k=>{state.tpl=k;renderFields();syncDur();for(const x of $('tpl').children)x.setAttribute('aria-pressed',x.dataset.v===k)}};
+  renderStill:(tpl,t,W,H,over)=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle=TPL[tpl].overlay?'#0047FF':INK;c.fillRect(0,0,W,H);TPL[tpl].draw(c,t,W,H,opts(tpl,over||{}));return cv.toDataURL('image/png')},getPlan:()=>PLAN,seqFields,replan,renderAt:t=>{T=t;playing=false},now:()=>({T,st:curSrcT(T),playing}),profile:()=>LAST_PROFILE,yuvMode:()=>YUV_MODE,yuvCheck:(W,H)=>{YUV_PICK[W+'x'+H]=true;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#ff0000');g.addColorStop(.3,GREEN);g.addColorStop(.6,'#0000ff');g.addColorStop(1,WHITE);c.fillStyle=g;c.fillRect(0,0,W,H);TPL.lt.draw(c,1.5,W,H,opts('lt'));c.fillStyle=RED;c.fillRect(W*.1+1,H*.1+1,W*.3,H*.2);const t0=performance.now();frameOutCPU(c,W,H,0).close();const t1=performance.now();const a=I420.slice();frameOut(c,W,H,0).close();const t2=performance.now();let mx=0,n=0;for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-I420[i]);if(d>mx)mx=d;if(d>1)n++}return{gpu:!!YUVG,max:mx,over1:n,cpuMs:t1-t0,gpuMs:t2-t1}},reelLoad,makeFFPack:async()=>{const r=await makeFFPack(()=>{});return r},ffPlanText:()=>{const pl=buildReelPlan();return ffPlan(pl,1080,1920).graph},findHooks:()=>findHooks(),buildReelPlan:()=>buildReelPlan(),reelFields,exportReelForTest:async()=>{setFps(60000,1000);return exportSeq('v',true)},setTpl:k=>{state.tpl=k;renderFields();syncDur();for(const x of $('tpl').children)x.setAttribute('aria-pressed',x.dataset.v===k)}};
 }
 </script>
 </body>
